@@ -1,0 +1,110 @@
+services:
+  backend:
+    build: .
+    # -------- replace with comment to run with gunicorn --------
+    command: uvicorn src.app.main:app --host 0.0.0.0 --port 8000 --reload
+    # command: gunicorn app.main:app -w 4 -k uvicorn.workers.UvicornWorker -b 0.0.0.0:8000
+    env_file:
+      - .env
+    # -------- replace with comment if you are using nginx --------
+    ports:
+      - "8000:8000"
+    # expose:
+    #   - "8000"
+    depends_on:
+      - db
+    networks:
+      - coffee_shop_network
+    volumes:
+      - ./src:/code/src
+      - .env:/code/.env
+
+  db:
+    image: postgres:17
+    env_file:
+      - .env
+    volumes:
+      - postgres-coffee-data:/var/lib/postgresql/data
+    # -------- replace with comment to run migrations with docker --------
+    expose:
+      - "${POSTGRES_PORT}"
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
+      - POSTGRES_HOST_AUTH_METHOD=md5
+      - TZ=UTC
+    ports:
+      - "5478:${POSTGRES_PORT}"
+    networks:
+      - coffee_shop_network
+  
+  redis:
+    image: redis:latest
+    ports:
+      - "6379:6379"
+    networks:
+      - coffee_shop_network
+    volumes:
+      - redis-coffee-data:/data
+  
+  taskiq-worker:
+    build: .
+    command: [
+      taskiq, worker,
+      src.app.core.taskiq_broker:broker,
+      --tasks-pattern, "src/app/tasks/**/*.py",  # Discover all .py files in tasks folder
+      --fs-discover,
+    ]
+    env_file:
+      - .env
+    depends_on:
+      - db
+      - redis
+    networks:
+      - coffee_shop_network
+    volumes:
+      - ./src:/code/src
+      - .env:/code/.env
+  
+  taskiq-scheduler:
+    build: .
+    command: [
+      taskiq, scheduler,
+      src.app.core.taskiq_broker:scheduler,
+      --tasks-pattern, "src/app/tasks/**/*.py",  # Discover all .py files in tasks folder
+      --fs-discover,
+      --skip-first-run
+    ]
+    env_file:
+      - .env
+    depends_on:
+      - db
+      - redis
+    networks:
+      - coffee_shop_network
+    volumes:
+      - ./src:/code/src
+      - .env:/code/.env
+
+
+  # -------- uncomment to create first superuser --------
+  create_initial_data:
+    build: .
+    env_file:
+      - .env
+    depends_on:
+      - db
+    command: python -m src.scripts.initial_db
+    volumes:
+      - ./src:/code/src
+    networks:
+      - coffee_shop_network
+
+volumes:
+  postgres-coffee-data:
+  redis-coffee-data:
+
+networks:
+  coffee_shop_network:
+    driver: bridge

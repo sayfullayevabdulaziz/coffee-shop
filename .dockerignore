@@ -1,0 +1,55 @@
+# Dockerfile
+# Hidden files
+.dockerignore
+.git
+.DS_Store
+.vscode
+
+# Build artifacts
+*.pyc
+*.so
+*.egg
+*.whl
+
+# Local settings
+.env
+.env.local
+.env.development
+.env.test
+.env.production
+.env.example
+local.properties
+
+# IDE files
+.idea
+*.iml
+.classpath
+.project
+
+# Log files
+*.log
+*.err
+
+# Test directories
+test
+tests
+coverage
+.pytest_cache
+
+# Virtual environment
+.venv
+venv
+
+
+# Cursor rules
+.cursor/
+
+# Ruff cache
+.ruff_cache/
+
+minio/
+docs/
+*.log*
+
+backup*
+*.md
